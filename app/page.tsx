@@ -52,7 +52,7 @@ export default function Page() {
         </div>
 
         <p className="muted-text text-xs text-center">
-          Veri: <a href="https://openweathermap.org/" target="_blank" rel="noreferrer">OpenWeather</a>
+          Veri: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
         </p>
       </div>
     </main>

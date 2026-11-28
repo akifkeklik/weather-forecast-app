@@ -24,7 +24,7 @@
 </tr>
 </table>
 
-<sub>Screenshots use sample data in place of a live API response.</sub>
+<sub>Screenshots use sample data in place of a live API response. Weather data by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).</sub>
 
 ## What it does
 
@@ -38,38 +38,38 @@
 flowchart LR
     UI["Page · useWeather hook"] -- "GET /api/weather?city=" --> RH["Route handler"]
     RH --> SVC["Weather service<br/>validation · cache · coalescing"]
-    SVC -- "current + forecast in parallel" --> OW["OpenWeather API"]
+    SVC -- "1. city → coordinates" --> GEO["Open-Meteo geocoding"]
+    SVC -- "2. current + daily forecast" --> OM["Open-Meteo forecast"]
 ```
 
 | Decision | Why |
 |---|---|
-| The API key stays on the server | The browser only talks to `/api/weather`; the key is never in client code. |
+| Open-Meteo as the provider | Free, no API key, and daily lows and highs come from hourly national-weather-service models (ECMWF, DWD and others, best model per location). The earlier OpenWeather free plan only had 3-hour samples, which missed the real daily extremes by a degree or two. |
+| The browser never calls the provider | It only talks to `/api/weather`, so caching, validation and error mapping happen once on the server. |
 | Cache with TTL and LRU (500 cities) | Repeated searches do not cost provider calls. |
 | Concurrent searches for one city share a request | Ten users searching "İzmir" at once make one provider call. At most 50 different cities in flight. |
-| 8-second timeout, mapped errors | Provider failures become clear 4xx/5xx answers; raw provider messages and the key never leak. |
-| Forecast failure does not hide current weather | Both calls run in parallel; if only the forecast fails, current weather is shown and that answer is not cached. |
-| Days in the city's time zone | OpenWeather returns 3-hour UTC slots; they are grouped by the city's local date. Partial days are dropped rather than show a wrong low and high. |
+| 8-second timeout, mapped errors | Provider failures become clear 4xx/5xx answers; raw provider messages never reach the browser. |
+| Days in the city's time zone | The forecast is requested with `timezone=auto`, so "tomorrow" is tomorrow where the city is. A malformed day is skipped, not fatal. |
 | Stale responses are ignored | A new search cancels the previous request in the browser. |
 
 ## Run locally
 
-Requires Node.js 24 and an [OpenWeather](https://openweathermap.org/api) key (the free plan covers both endpoints).
+Requires Node.js 24. No API key: [Open-Meteo](https://open-meteo.com/) is free for non-commercial use.
 
 ```bash
 npm ci
-cp .env.example .env.local   # set OPENWEATHER_API_KEY
+cp .env.example .env.local   # optional: cache lifetime, log level
 npm run dev                  # http://localhost:3000
 ```
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OPENWEATHER_API_KEY` | required | Provider key, server only |
 | `WEATHER_CACHE_TTL_MINUTES` | `30` | Cache lifetime |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug` |
 
 ## API
 
-`GET /api/weather?city=Izmir` returns current weather and `forecast` (empty if only the forecast call failed).
+`GET /api/weather?city=Izmir` returns current weather and `forecast`, the next five days.
 
 | Status | Meaning |
 |---|---|
@@ -86,9 +86,9 @@ npm run dev                  # http://localhost:3000
 npm test && npm run lint && npm run typecheck && npm run build
 ```
 
-25 tests on every pull request: forecast grouping by local day, the OpenWeather client (status mapping, no key in
-errors, malformed data), cache expiry and eviction, request coalescing and the concurrency limit, the degraded path
-when only the forecast fails, and the browser-side response check.
+19 tests on every pull request: the Open-Meteo client (geocoding, local time, the five days after today, weather
+codes, status mapping, malformed data), cache expiry and eviction, request coalescing and the concurrency limit, and
+the browser-side response check.
 
 ## Limits
 

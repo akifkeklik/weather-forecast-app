@@ -15,14 +15,14 @@ export interface DailyForecast {
   min: number;
   max: number;
   weatherText: string;
-  /** Provider condition group, e.g. "Clear", "Rain". */
+  /** Condition group for the icon, e.g. "Clear", "Rain". */
   condition: string;
   /** Highest chance of precipitation during the day, 0–100. */
   precipitationChance: number;
 }
 
 export interface WeatherResponse extends CurrentWeather {
-  /** Empty when the forecast provider failed; current weather is still shown. */
+  /** The next five days; empty only if the provider sent no usable day. */
   forecast: DailyForecast[];
 }
 
