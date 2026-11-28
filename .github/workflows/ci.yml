@@ -30,6 +30,4 @@ jobs:
       - name: Type-check
         run: npm run typecheck
       - name: Build
-        env:
-          OPENWEATHER_API_KEY: ci-placeholder-key
         run: npm run build
